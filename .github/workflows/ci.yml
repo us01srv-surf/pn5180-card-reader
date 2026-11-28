@@ -67,4 +67,7 @@ jobs:
       - name: Publish the firmware
         uses: softprops/action-gh-release@v2
         with:
-          files: build/pn5180-card-reader.bin
+          files: |
+            build/pn5180-card-reader.bin
+            build/bootloader/bootloader.bin
+            build/partition_table/partition-table.bin
