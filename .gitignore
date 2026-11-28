@@ -1,0 +1,19 @@
+# The build of ESP-IDF
+build/
+sdkconfig
+sdkconfig.old
+dependencies.lock
+managed_components/
+
+# The image of the firmware of the PN5180 is made with tools/prepare_firmware.py and is
+# not part of the repository.
+components/pn5180_fwu/src/pn5180_fw_image.c
+
+# The files of the tools
+__pycache__/
+*.pyc
+
+# The state of the tools of the editor
+.crush/
+.vscode/
+.idea/
