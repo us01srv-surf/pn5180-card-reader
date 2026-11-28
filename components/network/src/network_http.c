@@ -19,8 +19,8 @@
 
 static const char *TAG = "network_http";
 
-extern const char index_html_start[] asm("_binary_www_index_html_start");
-extern const char index_html_end[] asm("_binary_www_index_html_end");
+extern const char index_html_start[] asm("_binary_index_html_start");
+extern const char index_html_end[] asm("_binary_index_html_end");
 
 static httpd_handle_t s_server = NULL;
 static settings_t    *s_settings = NULL;

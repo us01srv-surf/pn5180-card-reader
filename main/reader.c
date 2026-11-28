@@ -48,6 +48,7 @@ pn5180_proto_t *reader_protocol(void)
     return s_protocol;
 }
 
+#if defined(CONFIG_PN5180_FIRMWARE_IMAGE_AVAILABLE)
 static void reader_firmware_config(pn5180_fwu_config_t *config)
 {
     pn5180_fwu_config_default(config);
@@ -61,6 +62,7 @@ static void reader_firmware_config(pn5180_fwu_config_t *config)
     config->busy    = READER_PIN_BUSY;
     config->req     = READER_PIN_REQ;
 }
+#endif
 
 /*
  * The chip comes without the firmware that does the radio work. When the image of the
