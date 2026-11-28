@@ -53,7 +53,7 @@ jobs:
   release:
     name: release
     needs: firmware
-    if: startsWith(github.ref, "refs/tags/v")
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
