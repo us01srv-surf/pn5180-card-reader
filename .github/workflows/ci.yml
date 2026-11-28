@@ -63,3 +63,8 @@ jobs:
         with:
           name: pn5180-card-reader
           path: build
+
+      - name: Publish the firmware
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/pn5180-card-reader.bin
