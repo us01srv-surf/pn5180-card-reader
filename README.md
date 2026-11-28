@@ -6,8 +6,11 @@ build runs on GitHub, so no toolchain is needed on the computer.
 
 The reader does what a payment terminal does until the first transaction: it finds the
 card in the field of the antenna, reads the applications the card offers, selects the
-application the card prefers and reads the records of that application. The result is
-printed on the console of the board as text or as JSON.
+application the card prefers and reads the records of that application.
+
+It brings up an access point, a browser can reach it and change the settings of the
+reader, every card that comes to the reader is captured, written into a file on the SD
+card and pushed to the browser.
 
 ## The hardware
 
@@ -25,8 +28,108 @@ printed on the console of the board as text or as JSON.
 | IRQ       | GPIO 10      | optional, the reader polls the chip instead |
 | REQ       | GPIO 11      | only needed to write the firmware into the chip |
 
-The pins are in `main/reader_config.h`. More about the wiring is in
-[docs/wiring.md](docs/wiring.md).
+The SD card has its own SPI bus:
+
+| The SD card | The ESP32-S3 | What it is |
+| ----------- | ------------ | ---------- |
+| CS         | GPIO 12      | the chip select of the card |
+| MOSI       | GPIO 11      | the data to the card |
+| MISO       | GPIO 13      | the data from the card |
+| SCK        | GPIO 14      | the clock of the bus |
+
+The pins are in `main/reader_config.h` and in `components/storage/include/storage_config.h`.
+More about the wiring is in [docs/wiring.md](docs/wiring.md).
+
+## The network and the web interface
+
+The reader brings up an access point:
+
+| | |
+| --- | --- |
+| Name | `FreeNet` |
+| Password | `123456` |
+| Address of the reader | `http://192.168.4.1` |
+
+The name and the password can be changed in the web interface or over the serial
+console, the settings are kept in the flash of the board.
+
+The interface is a dark page with three panels and a table:
+
+* **Status**: the name of the access point, the address, the number of the connected
+  devices, the state of the capture, the SD card, the number of the records, the uptime
+  and the free memory. Buttons to read a card right now, to set the clock of the reader
+  and to reboot it.
+* **Access point**: the name and the password of the network.
+* **Capture**: the capture of the cards can be switched on and off, the interval between
+  two polls is set there.
+* **Captured cards**: the table with the cards that were captured. The newest card comes
+  first, the table is filled when the page is opened and grows while it stays open. The
+  records can be reloaded and the file on the SD card can be cleared.
+
+The records are sent to the browser over a websocket, the browser asks for the list that
+is already on the SD card when it connects.
+
+## The capture
+
+The reader looks for a card in the field of the antenna. Every card that is found is
+read and written into `/sdcard/records.jsonl` on the SD card, one line of JSON per card:
+
+```json
+{"time":"2026-11-28T11:30:00Z","uptime":4242,"uid":"048A1234567890","brand":"Visa","label":"VISA DEBIT","cardholder":"DOE JOHN","expiry":"07/29","issuer":"DE","pan":"453212******9012","status":"9000"}
+```
+
+The same record is sent to the browsers that are connected. The card number is masked,
+it is never written to the file in full.
+
+Without an SD card the reader keeps working, the records are then only sent to the
+browser.
+
+## The console
+
+The console of the board is the USB port of the ESP32-S3, a program like `picocom`,
+`screen` or `minicom` shows it:
+
+```sh
+picocom -b 115200 /dev/ttyACM0
+```
+
+| The command | What it does |
+| ----------- | ------------ |
+| `help` | the list of the commands |
+| `status` | the state of the reader, the network, the capture and the SD card |
+| `scan` | the cards that answer in the field of the reader |
+| `read` | reads the card and prints what it holds |
+| `read -j` | the same as `read`, but as one JSON object |
+| `loop 30` | reads the card again and again for thirty seconds |
+| `raw 00A4040007A0000000031010` | sends a command to the card and prints the answer |
+| `pan show` / `pan hide` | the card number is printed without or with the mask |
+| `selftest` | switches the field of the reader on and off and looks for a card |
+| `wifi show` | the name, the password and the address of the access point |
+| `wifi ssid <name>` | changes the name of the access point |
+| `wifi pass <password>` | changes the password of the access point |
+| `capture on` / `capture off` | switches the capture on and off |
+| `capture interval <ms>` | the time between two polls |
+| `records [number]` | the cards that were captured |
+| `reboot` | restarts the reader |
+
+An example of the answer of a card:
+
+```
+Card        : ISO14443-4 card
+UID         : 04 8A 12 34 56 78 90
+ATQA        : 44 00
+SAK         : 20
+Applications:
+  Visa             A0000000031010                     "VISA DEBIT"  priority 1
+Application : VISA DEBIT (Visa)
+Status      : 9000 success
+Cardholder  : DOE JOHN
+Expiry      : 07/29
+Issuer      : DE
+Card number : 453212******9012
+Records:
+  SFI 1 record 1: 70245F280208405F2A020840...
+```
 
 ## The build on GitHub
 
@@ -70,53 +173,11 @@ up. The file of NXP can be found in the download area of NXP for the PN5180, the
 projects that install the firmware of the chip hold it as well, for example the updater
 of JanLoebel (`PN5180_ESP32_Updater`).
 
-## The console
-
-The console of the board is the USB port of the ESP32-S3, a program like `picocom`,
-`screen` or `minicom` shows it:
-
-```sh
-picocom -b 115200 /dev/ttyACM0
-```
-
-| The command | What it does |
-| ----------- | ------------ |
-| `help` | the list of the commands |
-| `status` | the state of the reader, the version of the firmware of the chip, the pins |
-| `scan` | the cards that answer in the field of the reader |
-| `read` | reads the card and prints what it holds |
-| `read -j` | the same as `read`, but as one JSON object |
-| `loop 30` | reads the card again and again for thirty seconds |
-| `raw 00A4040007A0000000031010` | sends a command to the card and prints the answer |
-| `pan show` / `pan hide` | the card number is printed without or with the mask |
-| `selftest` | switches the field of the reader on and off and looks for a card |
-
-An example of the answer of a card:
-
-```
-Card        : ISO14443-4 card
-UID         : 04 8A 12 34 56 78 90
-ATQA        : 44 00
-SAK         : 20
-Applications:
-  Visa             A0000000031010                     "VISA DEBIT"  priority 1
-Application : VISA DEBIT (Visa)
-Status      : 9000 success
-Cardholder  : DOE JOHN
-Expiry      : 07/29
-Issuer      : DE
-Card number : 453212******9012
-Records:
-  SFI 1 record 1: 70245F280208405F2A020840...
-```
-
-The card number is masked unless it is switched on with `pan show`, so that it does not
-lie around in a log or on a screen.
-
 ## The tests
 
 The tests of the parser of the data objects, of the commands of the card, of the decoding
-of the values and of the framing of the firmware update run on the computer:
+of the values, of the record of a card and of the framing of the firmware update run on
+the computer:
 
 ```sh
 ./tests/run_tests.sh
@@ -129,9 +190,13 @@ into the board.
 
 | The directory | What is in it |
 | ------------- | ------------- |
-| `main/` | the start of the reader, the console and the commands |
+| `main/` | the start of the reader, the console, the commands and the capture |
 | `components/cardreader/` | the reading of a payment card and the formatting of the result |
 | `components/emv/` | the data objects of EMV, the commands of the card, the decoding of the values |
+| `components/network/` | the access point, the web server, the websocket and the web interface |
+| `components/settings/` | the settings of the reader in the flash of the board |
+| `components/storage/` | the records on the SD card |
+| `components/readerdata/` | the record of a captured card |
 | `components/pn5180_fwu/` | the installer of the firmware of the chip |
 | `components/pn5180/` | the driver of the chip of the project jef-sure (MIT), see [NOTICE.md](NOTICE.md) |
 | `tests/` | the tests that run on the computer |
@@ -142,7 +207,8 @@ into the board.
 
 The reader is a tool for the development: it shows what a card holds and how it answers.
 Use it with your own cards or with cards that you are allowed to test. Nothing that the
-reader reads is sent anywhere, the result stays on the console of the board.
+reader reads is sent anywhere, the result stays on the console of the board and on the
+SD card of the reader.
 
 The license of the project is MIT, see [LICENSE](LICENSE). The parts of other projects are
 named in [NOTICE.md](NOTICE.md).

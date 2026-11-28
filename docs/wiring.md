@@ -26,6 +26,36 @@
 
 The pins are in `main/reader_config.h`.
 
+## The SD card
+
+The SD card holds the records of the captured cards. It has its own SPI bus, so it does
+not slow the reader down:
+
+| The SD card | The ESP32-S3 | What it is |
+| ----------- | ------------ | ---------- |
+| CS         | GPIO 12      | the chip select of the card |
+| MOSI       | GPIO 11      | the data to the card |
+| MISO       | GPIO 13      | the data from the card |
+| SCK        | GPIO 14      | the clock of the bus |
+| VCC        | 3V3          | the power of the card |
+| GND        | GND          | |
+
+The card is a microSD card in a holder, the contacts of the holder are soldered or glued
+to the board. A card of up to 32 GB works, the file system has to be FAT.
+
+The pins are in `components/storage/include/storage_config.h`.
+
+## The network
+
+The reader brings up an access point, the name `FreeNet` and the password `123456`. Join
+the network and open `http://192.168.4.1` in the browser. The name and the password can
+be changed in the interface or over the serial console, they are kept in the flash of the
+board.
+
+The access point takes the power of the radio of the board, the reader is slower while
+the radio is on, the capture of the cards takes a little longer then.
+
+
 ## The power
 
 The transmitter of the PN5180 works with 5 V, the logic with 3.3 V. Many modules have a
