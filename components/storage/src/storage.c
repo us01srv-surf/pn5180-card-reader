@@ -51,7 +51,7 @@ bool storage_mount(void)
     slot_config.gpio_cs = STORAGE_PIN_CS;
     slot_config.host_id = STORAGE_SPI_HOST;
 
-    const esp_vfs_fat_sdmmc_mount_config_t mount_config = {
+    const esp_vfs_fat_mount_config_t mount_config = {
         .format_if_mount_failed = false,
         .max_files              = 5,
         .allocation_unit_size   = 16 * 1024,
@@ -59,7 +59,7 @@ bool storage_mount(void)
 
     sdmmc_card_t *card = NULL;
 
-    const esp_err_t result = esp_vfs_fat_sdspi_mount(STORAGE_MOUNT_POINT, host, &slot_config, &mount_config, &card);
+    const esp_err_t result = esp_vfs_fat_sdspi_mount(STORAGE_MOUNT_POINT, &host, &slot_config, &mount_config, &card);
 
     if (result != ESP_OK) {
         ESP_LOGW(TAG, "the SD card could not be mounted (%s), the records are not written", esp_err_to_name(result));
