@@ -20,12 +20,14 @@ for test in "$root"/tests/test_*.c; do
     "$compiler" -std=c11 -Wall -Wextra -Werror -O1 \
         -I"$root/components/emv/include" \
         -I"$root/components/pn5180_fwu/include" \
+        -I"$root/components/readerdata/include" \
         -I"$root/tests" \
         "$test" \
         "$root/components/emv/src/emv.c" \
         "$root/components/emv/src/emv_tags.c" \
         "$root/components/emv/src/emv_tlv.c" \
         "$root/components/pn5180_fwu/src/pn5180_fwu_protocol.c" \
+        "$root/components/readerdata/src/readerdata.c" \
         -o "$output/$name"
 
     if ! "$output/$name"; then

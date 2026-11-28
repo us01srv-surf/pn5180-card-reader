@@ -5,6 +5,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "pn5180_fw_image.h"
 #include "pn5180_fwu.h"
@@ -14,6 +15,28 @@ static const char *TAG = "reader";
 
 static pn5180_t       *s_device   = NULL;
 static pn5180_proto_t *s_protocol = NULL;
+
+static SemaphoreHandle_t s_lock = NULL;
+
+bool reader_lock(uint32_t timeout_ms)
+{
+    if (s_lock == NULL) {
+        s_lock = xSemaphoreCreateRecursiveMutex();
+
+        if (s_lock == NULL) {
+            return false;
+        }
+    }
+
+    return xSemaphoreTake(s_lock, pdMS_TO_TICKS(timeout_ms)) == pdTRUE;
+}
+
+void reader_unlock(void)
+{
+    if (s_lock != NULL) {
+        xSemaphoreGive(s_lock);
+    }
+}
 
 pn5180_t *reader_device(void)
 {

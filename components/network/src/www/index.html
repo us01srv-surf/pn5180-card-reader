@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreeNet Reader</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --bg-soft: #111823;
+    --panel: #151d2b;
+    --panel-2: #1b2536;
+    --line: #243044;
+    --text: #e6edf7;
+    --muted: #8b9ab3;
+    --accent: #4dd4ac;
+    --accent-2: #6aa8ff;
+    --warn: #ffb648;
+    --danger: #ff6b7a;
+    --radius: 14px;
+    --shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(1200px 600px at 15% -10%, #16203000, #0a0e14 60%), var(--bg);
+    color: var(--text);
+    font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100%;
+  }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 20px 60px; }
+
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px;
+    padding: 18px 22px; margin-bottom: 22px;
+    background: linear-gradient(180deg, var(--panel), var(--bg-soft));
+    border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+
+  .brand { display: flex; align-items: center; gap: 13px; margin-right: auto; }
+  .logo {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #071018; font-weight: 800; font-size: 19px; letter-spacing: -.5px;
+  }
+  .brand h1 { font-size: 19px; margin: 0; letter-spacing: .2px; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 13px; border-radius: 999px; font-size: 13px;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+    white-space: nowrap;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--accent); box-shadow: 0 0 0 0 rgba(77, 212, 172, .6); animation: pulse 2s infinite; }
+  .dot.warn { background: var(--warn); }
+  .dot.off  { background: var(--danger); }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(77, 212, 172, .55); }
+    70% { box-shadow: 0 0 0 9px rgba(77, 212, 172, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(77, 212, 172, 0); }
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px; box-shadow: var(--shadow);
+  }
+  .card h2 { margin: 0 0 4px; font-size: 15px; letter-spacing: .3px; text-transform: uppercase; color: var(--muted); }
+  .card .lead { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; font-size: 14px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; word-break: break-all; }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  input[type="text"], input[type="password"], input[type="number"] {
+    width: 100%; padding: 11px 12px; border-radius: 10px;
+    background: var(--bg-soft); border: 1px solid var(--line); color: var(--text);
+    font: inherit; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(106, 168, 255, .14); }
+
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px;
+    padding: 10px 16px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+    transition: transform .08s, background .15s, border-color .15s;
+  }
+  button:hover { background: #223047; border-color: #33415c; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: linear-gradient(135deg, var(--accent), #3fbf9a); border-color: transparent; color: #062019; }
+  button.ghost { background: transparent; }
+  button.danger { color: var(--danger); border-color: #3a2634; }
+  button.small { padding: 7px 11px; font-size: 13px; }
+
+  .switch { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--text); font-size: 14px; }
+  .switch input { appearance: none; width: 44px; height: 24px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); position: relative; cursor: pointer; transition: background .2s; }
+  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+  .switch input:checked { background: rgba(77, 212, 172, .25); border-color: var(--accent); }
+  .switch input:checked::after { transform: translateX(20px); background: var(--accent); }
+
+  .tablecard { margin-top: 18px; }
+  .tablehead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .tablehead h2 { margin: 0; font-size: 15px; text-transform: uppercase; letter-spacing: .3px; color: var(--muted); }
+  .tablehead .count { color: var(--muted); font-size: 13px; }
+  .tablehead .spacer { margin-left: auto; }
+
+  .scroll { overflow: auto; max-height: 56vh; border: 1px solid var(--line); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 11px 13px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .4px; z-index: 1; }
+  tbody tr:hover { background: #192336; }
+  tbody tr.new { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: rgba(77, 212, 172, .18); } to { background: transparent; } }
+  td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #b9c9e4; }
+  .empty { padding: 34px; text-align: center; color: var(--muted); }
+
+  .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); color: var(--accent); }
+  .tag.warn { color: var(--warn); }
+  .tag.bad { color: var(--danger); }
+
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line); box-shadow: var(--shadow);
+    opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .25s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.bad { border-color: #4a2b36; color: #ffb3bb; }
+
+  footer { margin-top: 26px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  code { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">FR</div>
+      <div>
+        <h1>FreeNet Reader</h1>
+        <p>PN5180 payment card reader</p>
+      </div>
+    </div>
+    <span class="pill"><span id="dotLink" class="dot"></span><span id="linkState">connecting</span></span>
+    <span class="pill"><span id="dotCap" class="dot"></span><span id="capState">capture</span></span>
+    <span class="pill" id="apPill">AP &mdash;</span>
+    <span class="pill" id="ipPill">IP &mdash;</span>
+  </header>
+
+  <div class="grid">
+
+    <section class="card">
+      <h2>Status</h2>
+      <p class="lead">The state of the reader right now.</p>
+      <dl class="kv">
+        <dt>Access point</dt><dd id="stSsid">&mdash;</dd>
+        <dt>Address</dt><dd id="stIp">&mdash;</dd>
+        <dt>Clients</dt><dd id="stClients">&mdash;</dd>
+        <dt>Capture</dt><dd id="stCapture">&mdash;</dd>
+        <dt>SD card</dt><dd id="stStorage">&mdash;</dd>
+        <dt>Records</dt><dd id="stRecords">&mdash;</dd>
+        <dt>Uptime</dt><dd id="stUptime">&mdash;</dd>
+        <dt>Free memory</dt><dd id="stHeap">&mdash;</dd>
+      </dl>
+      <div class="row">
+        <button class="small" id="btnRead">Read now</button>
+        <button class="small ghost" id="btnClock">Set clock</button>
+        <button class="small danger ghost" id="btnReboot">Reboot</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Access point</h2>
+      <p class="lead">The name and the password of the network of the reader. The devices that are connected have to use the new password.</p>
+      <label for="inSsid">Name</label>
+      <input type="text" id="inSsid" maxlength="32" placeholder="FreeNet">
+      <label for="inPass">Password</label>
+      <input type="password" id="inPass" maxlength="64" placeholder="123456">
+      <div class="row">
+        <button class="primary" id="btnSave">Save</button>
+        <button class="ghost" id="btnRevert">Revert</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Capture</h2>
+      <p class="lead">Every card that comes to the reader is captured and written to the SD card.</p>
+      <label class="switch">
+        <input type="checkbox" id="inCapture">
+        <span>Capture the cards automatically</span>
+      </label>
+      <label for="inInterval">Interval between two polls (ms)</label>
+      <input type="number" id="inInterval" min="250" max="60000" step="50">
+      <div class="row">
+        <button class="primary" id="btnSaveCapture">Save</button>
+      </div>
+    </section>
+
+  </div>
+
+  <section class="card tablecard">
+    <div class="tablehead">
+      <h2>Captured cards</h2>
+      <span class="count" id="recCount">0 records</span>
+      <span class="spacer"></span>
+      <button class="small ghost" id="btnReload">Reload</button>
+      <button class="small danger ghost" id="btnClear">Clear all</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th><th>UID</th><th>Scheme</th><th>Label</th><th>Cardholder</th>
+            <th>Expiry</th><th>Issuer</th><th>Card number</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="records"></tbody>
+      </table>
+      <div class="empty" id="empty">No card has been captured yet.</div>
+    </div>
+  </section>
+
+  <footer>
+    The reader keeps the data on its own SD card, nothing is sent anywhere.
+    Open <code>http://192.168.4.1</code> after joining the network of the reader.
+  </footer>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let records = [];
+  let socket = null;
+  let reconnect = null;
+
+  function toast(text, bad) {
+    const element = $("toast");
+    element.textContent = text;
+    element.className = "toast show" + (bad ? " bad" : "");
+    setTimeout(() => { element.className = "toast"; }, 2600);
+  }
+
+  function bytes(value) {
+    if (!value) return "—";
+    return (value.match(/.{1,2}/g) || []).join(" ");
+  }
+
+  function uptime(seconds) {
+    const s = Math.max(0, Math.floor(seconds || 0));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (h ? h + "h " : "") + (h || m ? m + "m " : "") + sec + "s";
+  }
+
+  function statusTag(ok) {
+    return ok ? '<span class="tag">' + ok + "</span>" : '<span class="tag bad">' + ok + "</span>";
+  }
+
+  function render() {
+    const body = $("records");
+    body.innerHTML = "";
+    records.forEach((record, index) => {
+      const row = document.createElement("tr");
+      if (index === 0 && record.fresh) row.className = "new";
+      const ok = record.status === "9000";
+      row.innerHTML =
+        "<td class=\"mono\">" + (record.time || "—") + "</td>" +
+        "<td class=\"mono\">" + bytes(record.uid) + "</td>" +
+        "<td><span class=\"tag\">" + (record.brand || "—") + "</span></td>" +
+        "<td>" + (record.label || "—") + "</td>" +
+        "<td>" + (record.cardholder || "—") + "</td>" +
+        "<td class=\"mono\">" + (record.expiry || "—") + "</td>" +
+        "<td class=\"mono\">" + (record.issuer || "—") + "</td>" +
+        "<td class=\"mono\">" + (record.pan || "—") + "</td>" +
+        "<td>" + statusTag(record.status || "—") + "</td>";
+      body.appendChild(row);
+    });
+    $("empty").style.display = records.length ? "none" : "block";
+    $("recCount").textContent = records.length + (records.length === 1 ? " record" : " records");
+  }
+
+  async function api(path, options) {
+    const response = await fetch(path, options || {});
+    if (!response.ok) throw new Error(path + " failed");
+    const text = await response.text();
+    try { return JSON.parse(text); } catch (error) { return { raw: text }; }
+  }
+
+  async function loadStatus() {
+    try {
+      const status = await api("/api/status");
+      $("stSsid").textContent = status.ssid || "—";
+      $("stIp").textContent = status.ip || "—";
+      $("stClients").textContent = status.clients;
+      $("stCapture").textContent = status.capture ? "on" : "off";
+      $("stStorage").textContent = status.storage ? "mounted" : "not found";
+      $("stRecords").textContent = status.records;
+      $("stUptime").textContent = uptime(status.uptime);
+      $("stHeap").textContent = Math.round((status.heap || 0) / 1024) + " kB";
+      $("apPill").textContent = "AP " + (status.ssid || "—");
+      $("ipPill").textContent = "IP " + (status.ip || "—");
+      $("dotCap").className = "dot " + (status.capture ? "live" : "off");
+      $("capState").textContent = status.capture ? "capturing" : "capture off";
+    } catch (error) {
+      $("dotLink").className = "dot off";
+      $("linkState").textContent = "no connection";
+    }
+  }
+
+  async function loadSettings() {
+    try {
+      const settings = await api("/api/settings");
+      $("inSsid").value = settings.ssid || "";
+      $("inPass").value = settings.password || "";
+      $("inCapture").checked = !!settings.capture;
+      $("inInterval").value = settings.interval || 1000;
+    } catch (error) {
+      toast("The settings could not be read", true);
+    }
+  }
+
+  async function loadRecords() {
+    try {
+      const answer = await api("/api/records");
+      records = (answer.records || []).map((record) => ({ ...record, fresh: false }));
+      render();
+    } catch (error) {
+      toast("The records could not be read", true);
+    }
+  }
+
+  async function saveSettings() {
+    const body = JSON.stringify({
+      ssid: $("inSsid").value.trim(),
+      password: $("inPass").value,
+      capture: $("inCapture").checked,
+      interval: parseInt($("inInterval").value, 10) || 1000
+    });
+    try {
+      const answer = await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      toast(answer.ok ? "The settings are saved" : "The settings could not be saved", !answer.ok);
+      loadStatus();
+    } catch (error) {
+      toast("The settings could not be saved", true);
+    }
+  }
+
+  function connect() {
+    const scheme = location.protocol === "https:" ? "wss" : "ws";
+    socket = new WebSocket(scheme + "://" + location.host + "/ws");
+
+    socket.onopen = () => {
+      $("dotLink").className = "dot live";
+      $("linkState").textContent = "live";
+    };
+
+    socket.onclose = () => {
+      $("dotLink").className = "dot warn";
+      $("linkState").textContent = "reconnecting";
+      clearTimeout(reconnect);
+      reconnect = setTimeout(connect, 2000);
+    };
+
+    socket.onmessage = (event) => {
+      let message;
+      try { message = JSON.parse(event.data); } catch (error) { return; }
+      if (message.type === "history") {
+        records = (message.records || []).map((record) => ({ ...record, fresh: false }));
+        render();
+      } else if (message.type === "record") {
+        records.unshift({ ...message.record, fresh: true });
+        if (records.length > 500) records.pop();
+        render();
+        toast("A card was captured");
+      }
+    };
+  }
+
+  $("btnSave").addEventListener("click", saveSettings);
+  $("btnSaveCapture").addEventListener("click", saveSettings);
+  $("btnRevert").addEventListener("click", loadSettings);
+  $("btnReload").addEventListener("click", loadRecords);
+  $("btnClear").addEventListener("click", async () => {
+    if (!confirm("Remove all the captured cards from the SD card?")) return;
+    await api("/api/records/clear", { method: "POST" });
+    records = [];
+    render();
+    toast("The records are removed");
+    loadStatus();
+  });
+  $("btnRead").addEventListener("click", async () => {
+    await api("/api/read", { method: "POST" });
+    toast("The reader looks for a card");
+  });
+  $("btnClock").addEventListener("click", async () => {
+    await api("/api/time", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ epoch: Math.floor(Date.now() / 1000) })
+    });
+    toast("The clock of the reader is set");
+  });
+  $("btnReboot").addEventListener("click", async () => {
+    if (!confirm("Reboot the reader?")) return;
+    await api("/api/reboot", { method: "POST" });
+    toast("The reader reboots");
+  });
+
+  loadStatus();
+  loadSettings();
+  loadRecords();
+  connect();
+  setInterval(loadStatus, 3000);
+})();
+</script>
+</body>
+</html>

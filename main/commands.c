@@ -1,11 +1,16 @@
 /*
  * The commands of the console of the reader.
+ *
+ * The console is the serial connection of the board, it is used to look at the
+ * reader and to change the settings that the web interface also shows.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "app.h"
 #include "cardreader.h"
+#include "cJSON.h"
 #include "console.h"
 #include "emv.h"
 #include "esp_log.h"
@@ -13,22 +18,30 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "network.h"
 #include "reader.h"
 #include "reader_config.h"
+#include "storage.h"
 
 static cardreader_options_t s_options;
 
 static void command_help(void)
 {
     console_print("commands:\r\n"
-                  "  help              this list\r\n"
-                  "  status            the state of the reader\r\n"
-                  "  scan              the cards in the field of the reader\r\n"
-                  "  read [-j]         read the card, -j prints the result as JSON\r\n"
-                  "  loop [seconds]    read the card again and again\r\n"
-                  "  raw <hex>         send a command to the card, for example 00A4040007A0000000031010\r\n"
-                  "  pan show|hide     print the card number without or with the mask\r\n"
-                  "  selftest          check the reader and the radio\r\n");
+                  "  help                 this list\r\n"
+                  "  status               the state of the reader\r\n"
+                  "  scan                 the cards in the field of the reader\r\n"
+                  "  read [-j]            read the card, -j prints the result as JSON\r\n"
+                  "  loop [seconds]       read the card again and again\r\n"
+                  "  raw <hex>            send a command to the card\r\n"
+                  "  pan show|hide        print the card number without or with the mask\r\n"
+                  "  selftest             check the reader and the radio\r\n"
+                  "  wifi [show|ssid <name>|pass <password>]\r\n"
+                  "                       the access point of the reader\r\n"
+                  "  capture [on|off|interval <ms>]\r\n"
+                  "                       the capture of the cards\r\n"
+                  "  records [number]     the cards that were captured\r\n"
+                  "  reboot               restart the reader\r\n");
 }
 
 static void command_status(void)
@@ -48,6 +61,18 @@ static void command_status(void)
                    READER_SPI_SCK, READER_SPI_MISO, READER_SPI_MOSI, READER_PIN_NSS, READER_PIN_RST, READER_PIN_BUSY,
                    READER_PIN_IRQ, READER_PIN_REQ);
     console_printf("card number     : %s\r\n", s_options.reveal_pan ? "shown" : "masked");
+
+    network_status_t status;
+
+    network_get_status(&status);
+
+    console_printf("access point    : %s (%s)\r\n", status.ap_ssid, status.ip_address);
+    console_printf("clients         : %u\r\n", status.clients);
+    console_printf("capture         : %s every %u ms\r\n", status.capture_enabled ? "on" : "off",
+                   status.capture_interval_ms);
+    console_printf("SD card         : %s\r\n", status.storage_mounted ? "mounted" : "not found");
+    console_printf("records         : %u on the card, %u since the start\r\n", (unsigned)status.records,
+                   (unsigned)capture_count());
 }
 
 static void command_scan(void)
@@ -59,7 +84,14 @@ static void command_scan(void)
         return;
     }
 
+    if (!reader_lock(5000)) {
+        console_print("the reader is busy\r\n");
+        return;
+    }
+
     pn5180_uids_array_t *uids = protocol->get_all_uids(protocol);
+
+    reader_unlock();
 
     if (uids == NULL || uids->uids_count < 1) {
         free(uids);
@@ -109,9 +141,17 @@ static void command_read_once(bool as_json)
         return;
     }
 
+    if (!reader_lock(10000)) {
+        console_print("the reader is busy\r\n");
+        return;
+    }
+
     static cardreader_report_t report;
 
     const bool found = cardreader_read(device, protocol, &s_options, &report);
+
+    reader_unlock();
+
     static char text[8192];
 
     if (as_json) {
@@ -208,11 +248,21 @@ static void command_raw(int argc, char **argv)
         return;
     }
 
+    if (!reader_lock(10000)) {
+        console_print("the reader is busy\r\n");
+        return;
+    }
+
     uint8_t  response[512];
     size_t   response_len = 0;
     uint16_t status       = 0;
 
-    if (!cardreader_send_raw(device, protocol, apdu, len / 2u, response, sizeof(response), &response_len, &status)) {
+    const bool answered = cardreader_send_raw(device, protocol, apdu, len / 2u, response, sizeof(response),
+                                               &response_len, &status);
+
+    reader_unlock();
+
+    if (!answered) {
         console_print("the card did not answer\r\n");
         return;
     }
@@ -260,18 +310,28 @@ static void command_selftest(void)
 
     console_print("the radio of the reader:\r\n");
 
-    if (!pn5180_set_rf_on(device)) {
-        console_print("  the field could not be switched on, check the wiring and the power of the module\r\n");
+    if (!reader_lock(5000)) {
+        console_print("  the reader is busy\r\n");
         return;
     }
 
-    console_print("  the field is on\r\n");
+    const bool field = pn5180_set_rf_on(device);
 
-    pn5180_set_rf_off(device);
-
-    console_print("  the field is off\r\n");
+    if (field) {
+        pn5180_set_rf_off(device);
+    }
 
     pn5180_uids_array_t *uids = protocol->get_all_uids(protocol);
+
+    reader_unlock();
+
+    if (!field) {
+        console_print("  the field could not be switched on, check the wiring and the power of the module\r\n");
+        free(uids);
+        return;
+    }
+
+    console_print("  the field is on and off\r\n");
 
     if (uids == NULL || uids->uids_count < 1) {
         free(uids);
@@ -282,6 +342,181 @@ static void command_selftest(void)
     console_printf("  %d card(s) answer\r\n", uids->uids_count);
 
     free(uids);
+}
+
+static void command_wifi(int argc, char **argv)
+{
+    if (argc < 2 || argv[1] == NULL) {
+        network_status_t status;
+
+        network_get_status(&status);
+
+        console_printf("access point : %s\r\n", status.ap_ssid);
+        console_printf("password     : %s\r\n", status.ap_password);
+        console_printf("address      : %s\r\n", status.ip_address);
+        console_printf("clients      : %u\r\n", status.clients);
+        return;
+    }
+
+    if (strcmp(argv[1], "show") == 0) {
+        command_wifi(1, argv);
+        return;
+    }
+
+    if (strcmp(argv[1], "ssid") == 0 && argc > 2 && argv[2] != NULL) {
+        if (!settings_lock(1000)) {
+            console_print("the settings are busy\r\n");
+            return;
+        }
+
+        snprintf(g_settings.ap_ssid, sizeof(g_settings.ap_ssid), "%s", argv[2]);
+
+        settings_check(&g_settings);
+
+        const bool saved = settings_save(&g_settings);
+
+        settings_unlock();
+
+        network_apply_access_point(&g_settings);
+
+        console_printf("the access point is now '%s'%s\r\n", g_settings.ap_ssid, saved ? "" : ", the name was not saved");
+        return;
+    }
+
+    if (strcmp(argv[1], "pass") == 0 && argc > 2 && argv[2] != NULL) {
+        if (!settings_lock(1000)) {
+            console_print("the settings are busy\r\n");
+            return;
+        }
+
+        snprintf(g_settings.ap_password, sizeof(g_settings.ap_password), "%s", argv[2]);
+
+        settings_check(&g_settings);
+
+        const bool saved = settings_save(&g_settings);
+
+        settings_unlock();
+
+        network_apply_access_point(&g_settings);
+
+        console_printf("the password of the access point is changed%s\r\n", saved ? "" : ", it was not saved");
+        return;
+    }
+
+    console_print("usage: wifi [show|ssid <name>|pass <password>]\r\n");
+}
+
+static void command_capture(int argc, char **argv)
+{
+    if (argc < 2 || argv[1] == NULL) {
+        network_status_t status;
+
+        network_get_status(&status);
+
+        console_printf("capture : %s every %u ms\r\n", status.capture_enabled ? "on" : "off",
+                       status.capture_interval_ms);
+        return;
+    }
+
+    if (!settings_lock(1000)) {
+        console_print("the settings are busy\r\n");
+        return;
+    }
+
+    bool changed = true;
+
+    if (strcmp(argv[1], "on") == 0) {
+        g_settings.capture_enabled = true;
+    } else if (strcmp(argv[1], "off") == 0) {
+        g_settings.capture_enabled = false;
+    } else if (strcmp(argv[1], "interval") == 0 && argc > 2 && argv[2] != NULL) {
+        g_settings.capture_interval_ms = (uint32_t)atoi(argv[2]);
+    } else {
+        changed = false;
+    }
+
+    if (changed) {
+        settings_check(&g_settings);
+        settings_save(&g_settings);
+    }
+
+    const bool enabled = g_settings.capture_enabled;
+    const uint32_t interval = g_settings.capture_interval_ms;
+
+    settings_unlock();
+
+    if (!changed) {
+        console_print("usage: capture [on|off|interval <ms>]\r\n");
+        return;
+    }
+
+    console_printf("the capture is %s every %u ms\r\n", enabled ? "on" : "off", interval);
+}
+
+static void command_records(int argc, char **argv)
+{
+    size_t max_records = 20;
+
+    if (argc > 1 && argv[1] != NULL) {
+        max_records = (size_t)atoi(argv[1]);
+    }
+
+    if (max_records == 0) {
+        max_records = 20;
+    }
+
+    static char buffer[32 * 1024];
+
+    const size_t length = storage_read_last(buffer, sizeof(buffer) - 1u, max_records);
+
+    if (length == 0) {
+        console_print("no card has been captured\r\n");
+        return;
+    }
+
+    char *line = buffer;
+
+    while (line != NULL && *line != '\0') {
+        char *end = strchr(line, '\n');
+
+        if (end != NULL) {
+            *end = '\0';
+        }
+
+        cJSON *record = cJSON_Parse(line);
+
+        if (record != NULL) {
+            const cJSON *time   = cJSON_GetObjectItem(record, "time");
+            const cJSON *uid    = cJSON_GetObjectItem(record, "uid");
+            const cJSON *brand  = cJSON_GetObjectItem(record, "brand");
+            const cJSON *label  = cJSON_GetObjectItem(record, "label");
+            const cJSON *expiry = cJSON_GetObjectItem(record, "expiry");
+            const cJSON *pan    = cJSON_GetObjectItem(record, "pan");
+            const cJSON *status = cJSON_GetObjectItem(record, "status");
+
+            console_printf("%-22s %-22s %-14s %-20s %-8s %-18s %s\r\n",
+                           cJSON_IsString(time) ? time->valuestring : "-",
+                           cJSON_IsString(uid) ? uid->valuestring : "-",
+                           cJSON_IsString(brand) ? brand->valuestring : "-",
+                           cJSON_IsString(label) ? label->valuestring : "-",
+                           cJSON_IsString(expiry) ? expiry->valuestring : "-",
+                           cJSON_IsString(pan) ? pan->valuestring : "-",
+                           cJSON_IsString(status) ? status->valuestring : "-");
+
+            cJSON_Delete(record);
+        }
+
+        line = end != NULL ? end + 1 : NULL;
+    }
+}
+
+static void command_reboot(void)
+{
+    console_print("the reader reboots\r\n");
+
+    vTaskDelay(pdMS_TO_TICKS(200));
+
+    esp_restart();
 }
 
 static void command_handler(int argc, char **argv)
@@ -308,6 +543,14 @@ static void command_handler(int argc, char **argv)
         command_pan(argc, argv);
     } else if (strcmp(command, "selftest") == 0) {
         command_selftest();
+    } else if (strcmp(command, "wifi") == 0) {
+        command_wifi(argc, argv);
+    } else if (strcmp(command, "capture") == 0) {
+        command_capture(argc, argv);
+    } else if (strcmp(command, "records") == 0) {
+        command_records(argc, argv);
+    } else if (strcmp(command, "reboot") == 0) {
+        command_reboot();
     } else {
         console_printf("unknown command '%s', type help\r\n", command);
     }
