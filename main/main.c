@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "capture.h"
+#include "download.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_event.h"
@@ -27,6 +28,9 @@ settings_t g_settings;
 void app_main(void)
 {
     ESP_LOGI(TAG, "the reader starts");
+
+    /* A request for the download mode from the last run is taken away. */
+    download_clear();
 
     esp_err_t result = nvs_flash_init();
 

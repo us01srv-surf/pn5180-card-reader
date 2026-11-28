@@ -7,6 +7,7 @@
 #include <sys/time.h>
 
 #include "cJSON.h"
+#include "download.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -271,6 +272,18 @@ static esp_err_t handle_reboot(httpd_req_t *request)
     return ESP_OK;
 }
 
+static esp_err_t handle_download(httpd_req_t *request)
+{
+    send_json(request, "{\"ok\":true}");
+
+    vTaskDelay(pdMS_TO_TICKS(200));
+
+    /* The chip starts the loader of the serial interface and waits there. */
+    download_enter();
+
+    return ESP_OK;
+}
+
 static esp_err_t handle_time(httpd_req_t *request)
 {
     size_t length = 0;
@@ -425,6 +438,7 @@ bool network_http_start(settings_t *settings)
         { .uri = "/api/records/clear", .method = HTTP_POST, .handler = handle_records_clear },
         { .uri = "/api/read", .method = HTTP_POST, .handler = handle_read },
         { .uri = "/api/reboot", .method = HTTP_POST, .handler = handle_reboot },
+        { .uri = "/api/download", .method = HTTP_POST, .handler = handle_download },
         { .uri = "/api/time", .method = HTTP_POST, .handler = handle_time },
         { .uri = "/ws", .method = HTTP_GET, .handler = handle_websocket },
     };

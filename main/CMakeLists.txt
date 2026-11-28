@@ -11,7 +11,7 @@ idf_component_register(
          "reader.c"
          "capture.c"
     INCLUDE_DIRS "."
-    REQUIRES pn5180 cardreader emv pn5180_fwu readerdata settings storage network
+    REQUIRES pn5180 cardreader emv pn5180_fwu readerdata settings storage network download
              driver ${main_driver_requires}
              esp_timer esp_common log freertos json nvs_flash
 )

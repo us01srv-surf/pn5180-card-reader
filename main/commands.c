@@ -13,6 +13,7 @@
 #include "capture.h"
 #include "cJSON.h"
 #include "console.h"
+#include "download.h"
 #include "emv.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -42,6 +43,7 @@ static void command_help(void)
                   "  capture [on|off|interval <ms>]\r\n"
                   "                       the capture of the cards\r\n"
                   "  records [number]     the cards that were captured\r\n"
+                  "  download             put the chip into the download mode to flash it\r\n"
                   "  reboot               restart the reader\r\n");
 }
 
@@ -511,6 +513,18 @@ static void command_records(int argc, char **argv)
     }
 }
 
+static void command_download(void)
+{
+    console_print("the chip goes into the download mode, it waits for the new firmware\r\n");
+    console_print("  python -m esptool --chip esp32s3 --port /dev/ttyACM0 --before usb_reset --after hard_reset"
+                  " write_flash -z build/flash_args\r\n");
+    console_print("  tools/flash.sh does the same\r\n");
+
+    vTaskDelay(pdMS_TO_TICKS(300));
+
+    download_enter();
+}
+
 static void command_reboot(void)
 {
     console_print("the reader reboots\r\n");
@@ -550,6 +564,8 @@ static void command_handler(int argc, char **argv)
         command_capture(argc, argv);
     } else if (strcmp(command, "records") == 0) {
         command_records(argc, argv);
+    } else if (strcmp(command, "download") == 0) {
+        command_download();
     } else if (strcmp(command, "reboot") == 0) {
         command_reboot();
     } else {

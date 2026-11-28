@@ -110,6 +110,7 @@ picocom -b 115200 /dev/ttyACM0
 | `capture on` / `capture off` | switches the capture on and off |
 | `capture interval <ms>` | the time between two polls |
 | `records [number]` | the cards that were captured |
+| `download` | puts the chip into the download mode, it waits for a new firmware |
 | `reboot` | restarts the reader |
 
 An example of the answer of a card:
@@ -151,6 +152,36 @@ The file `build/flash_args` names the port of the board, for example `/dev/ttyAC
 the tool of ESP-IDF the same is done with `idf.py -p /dev/ttyACM0 flash`.
 
 A tag of the form `v1.0.0` publishes the firmware as a release of the repository.
+
+## The download mode
+
+The chip of the board is flashed over its USB port. Normally the chip has to be
+put into the download mode by hand: the button BOOT holds the pin GPIO0 low while
+the button RESET restarts the chip.
+
+The reader does this without the buttons. The command `download` in the console and
+the button **Download mode** in the web interface put the chip into the download mode,
+it waits there until the new firmware is written:
+
+```
+download
+python -m esptool --chip esp32s3 --port /dev/ttyACM0 --before usb_reset --after hard_reset write_flash -z build/flash_args
+```
+
+The script `tools/flash.sh` does the same in one step:
+
+```sh
+tools/flash.sh /dev/ttyACM0
+```
+
+The script takes the port of the board and the way the chip is reset. `usb_reset` is
+for the USB port of the chip of the ESP32-S3, `default_reset` is for a board with a USB
+to serial adapter that has the lines for the reset. The script needs the file
+`build/flash_args` of the build.
+
+After the new firmware is written the chip starts it. When the chip stays in the
+download mode, the board has to be unplugged once, the reader takes the request for
+the download mode away when it starts.
 
 ## The firmware of the PN5180
 
@@ -197,6 +228,7 @@ into the board.
 | `components/settings/` | the settings of the reader in the flash of the board |
 | `components/storage/` | the records on the SD card |
 | `components/readerdata/` | the record of a captured card |
+| `components/download/` | the download mode of the chip, to flash it without the buttons |
 | `components/pn5180_fwu/` | the installer of the firmware of the chip |
 | `components/pn5180/` | the driver of the chip of the project jef-sure (MIT), see [NOTICE.md](NOTICE.md) |
 | `tests/` | the tests that run on the computer |
