@@ -321,13 +321,13 @@ static void send_history(httpd_req_t *request)
 
     snprintf(answer, length + 64u, "{\"type\":\"history\",\"records\":[%.*s]}", (int)length, s_records_buffer);
 
-    esp_ws_frame_t frame = {
+    httpd_ws_frame_t frame = {
         .type    = HTTPD_WS_TYPE_TEXT,
         .payload = (uint8_t *)answer,
         .len     = strlen(answer),
     };
 
-    esp_http_server_ws_send_frame(request, &frame);
+    httpd_ws_send_frame(request, &frame);
 
     free(answer);
 }
@@ -350,13 +350,13 @@ static esp_err_t handle_websocket(httpd_req_t *request)
 
         snprintf(hello, sizeof(hello), "{\"type\":\"hello\",\"ssid\":\"%s\",\"ip\":\"%s\"}", status.ap_ssid, status.ip_address);
 
-        esp_ws_frame_t frame = {
+        httpd_ws_frame_t frame = {
             .type    = HTTPD_WS_TYPE_TEXT,
             .payload = (uint8_t *)hello,
             .len     = strlen(hello),
         };
 
-        esp_http_server_ws_send_frame(request, &frame);
+        httpd_ws_send_frame(request, &frame);
 
         send_history(request);
 
@@ -377,7 +377,7 @@ static esp_err_t handle_websocket(httpd_req_t *request)
         return ESP_ERR_NOT_SUPPORTED;
     }
 
-    const esp_err_t result = esp_http_server_ws_recv_frame(request, &packet, 0);
+    const esp_err_t result = httpd_ws_recv_frame(request, &packet, 0);
 
     if (result != ESP_OK || packet.type != HTTPD_WS_TYPE_TEXT || packet.len == 0) {
         return result;
@@ -386,13 +386,13 @@ static esp_err_t handle_websocket(httpd_req_t *request)
     buffer[packet.len < sizeof(buffer) ? packet.len : sizeof(buffer) - 1u] = '\0';
 
     if (strstr((const char *)buffer, "ping") != NULL) {
-        esp_ws_frame_t answer = {
+        httpd_ws_frame_t answer = {
             .type    = HTTPD_WS_TYPE_TEXT,
             .payload = (uint8_t *)"{\"type\":\"pong\"}",
             .len     = strlen("{\"type\":\"pong\"}"),
         };
 
-        esp_http_server_ws_send_frame(request, &answer);
+        httpd_ws_send_frame(request, &answer);
     }
 
     return ESP_OK;
@@ -458,14 +458,14 @@ void network_broadcast(const char *payload)
         return;
     }
 
-    esp_ws_frame_t frame = {
+    httpd_ws_frame_t frame = {
         .type    = HTTPD_WS_TYPE_TEXT,
         .payload = (uint8_t *)payload,
         .len     = strlen(payload),
     };
 
     for (uint8_t index = 0; index < s_client_count;) {
-        if (esp_http_server_ws_send_frame_async(s_server, s_clients[index], &frame) != ESP_OK) {
+        if (httpd_ws_send_frame_async(s_server, s_clients[index], &frame) != ESP_OK) {
             s_clients[index] = s_clients[s_client_count - 1u];
             s_client_count--;
             continue;
