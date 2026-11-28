@@ -17,35 +17,44 @@ size_t readerdata_json_string(char *out, size_t out_size, const char *value)
         for (const char *index = value; *index != '\0'; index++) {
             const unsigned char character = (unsigned char)*index;
 
-            char piece[8];
+            char   piece[8];
+            size_t piece_len = 0;
 
             switch (character) {
             case '"':
-                memcpy(piece, "\\\"", 2);
+                piece[0]  = '\\';
+                piece[1]  = '"';
+                piece_len = 2;
                 break;
             case '\\':
-                memcpy(piece, "\\\\", 2);
+                piece[0]  = '\\';
+                piece[1]  = '\\';
+                piece_len = 2;
                 break;
             case '\n':
-                memcpy(piece, "\\n", 2);
+                piece[0]  = '\\';
+                piece[1]  = 'n';
+                piece_len = 2;
                 break;
             case '\r':
-                memcpy(piece, "\\r", 2);
+                piece[0]  = '\\';
+                piece[1]  = 'r';
+                piece_len = 2;
                 break;
             case '\t':
-                memcpy(piece, "\\t", 2);
+                piece[0]  = '\\';
+                piece[1]  = 't';
+                piece_len = 2;
                 break;
             default:
                 if (character < 0x20u) {
-                    snprintf(piece, sizeof(piece), "\\u%04x", character);
+                    piece_len = (size_t)snprintf(piece, sizeof(piece), "\\u%04x", character);
                 } else {
-                    piece[0] = (char)character;
-                    piece[1] = '\0';
+                    piece[0]  = (char)character;
+                    piece_len = 1;
                 }
                 break;
             }
-
-            const size_t piece_len = strlen(piece);
 
             if (written + piece_len + 2u > out_size) {
                 break;
