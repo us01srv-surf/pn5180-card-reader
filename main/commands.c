@@ -10,6 +10,7 @@
 
 #include "app.h"
 #include "cardreader.h"
+#include "capture.h"
 #include "cJSON.h"
 #include "console.h"
 #include "emv.h"

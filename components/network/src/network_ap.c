@@ -4,6 +4,7 @@
  * The name and the password of the access point can be changed while it runs,
  * the browser of the user is then asked for the new password.
  */
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_event.h"
@@ -11,6 +12,7 @@
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "network.h"
+#include "network_ap.h"
 #include "settings.h"
 
 static const char *TAG = "network_ap";
@@ -135,5 +137,13 @@ uint8_t network_ap_clients(void)
         return 0;
     }
 
-    return (uint8_t)wifi_ap_get_sta_num();
+    wifi_sta_list_t stations;
+
+    memset(&stations, 0, sizeof(stations));
+
+    if (esp_wifi_ap_get_sta_list(&stations) != ESP_OK) {
+        return 0;
+    }
+
+    return (uint8_t)stations.num;
 }

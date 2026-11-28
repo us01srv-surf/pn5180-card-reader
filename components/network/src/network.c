@@ -1,6 +1,7 @@
 /*
  * The network of the reader: the access point and the web server.
  */
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_log.h"
