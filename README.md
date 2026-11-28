@@ -33,7 +33,8 @@ The pins are in `main/reader_config.h`. More about the wiring is in
 Every push starts a build in the tab **Actions** of the repository:
 
 1. the tests of the logic run, they need nothing but a C compiler,
-2. the firmware of the reader is built for the ESP32-S3,
+2. the firmware of the reader is built for the ESP32-S3, in the container of Espressif with
+   ESP-IDF 5.3,
 3. the result is kept as the artifact `pn5180-card-reader`.
 
 The artifact holds the file of the firmware together with the bootloader and the table of
