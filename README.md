@@ -217,6 +217,18 @@ the computer:
 They are part of the build on GitHub, so a broken change is noticed before it is written
 into the board.
 
+## The state of the work
+
+[docs/session.md](docs/session.md) holds a summary of what was built, the decisions
+that were made and the corners that cost time, it is the place to start when the work
+is taken up again. The conversation of the session is in
+[docs/session-log.md](docs/session-log.md), it is written by:
+
+```sh
+python3 tools/export_session.py            # the conversation
+python3 tools/export_session.py --full     # with the calls of the tools
+```
+
 ## The repository
 
 | The directory | What is in it |
@@ -232,7 +244,7 @@ into the board.
 | `components/pn5180_fwu/` | the installer of the firmware of the chip |
 | `components/pn5180/` | the driver of the chip of the project jef-sure (MIT), see [NOTICE.md](NOTICE.md) |
 | `tests/` | the tests that run on the computer |
-| `tools/` | the script that makes the image of the firmware of the chip |
+| `tools/` | the script that makes the image of the firmware of the chip, the script that flashes, the export of the session |
 | `docs/` | the wiring of the reader |
 
 ## The use
