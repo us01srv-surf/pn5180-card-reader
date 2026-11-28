@@ -27,14 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Choose the board
-        run: idf.py set-target esp32s3
-
       - name: Build the firmware
-        run: idf.py build
-
-      - name: Show the size of the firmware
-        run: idf.py size
+        run: |
+          . /opt/esp/idf/export.sh
+          idf.py set-target esp32s3
+          idf.py build
+          idf.py size
 
       - name: Keep the firmware of the reader
         uses: actions/upload-artifact@v4
