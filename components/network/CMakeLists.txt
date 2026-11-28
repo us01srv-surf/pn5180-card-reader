@@ -4,5 +4,5 @@ idf_component_register(
          "src/network_http.c"
     INCLUDE_DIRS "include"
     REQUIRES esp_wifi esp_netif esp_event esp_http_server json settings storage readerdata esp_timer
-    EMBED_FILES "src/www/index.html"
+    EMBED_FILES "www/index.html"
 )
